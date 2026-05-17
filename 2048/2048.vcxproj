@@ -127,6 +127,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Game2048.h" />
+    <ClInclude Include="GameConstants.h" />
+    <ClInclude Include="GDIHelpers.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Game2048.cpp" />
     <ClCompile Include="main.cxx" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -15,7 +15,21 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="GDIHelpers.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="GameConstants.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Game2048.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
     <ClCompile Include="main.cxx">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Game2048.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
