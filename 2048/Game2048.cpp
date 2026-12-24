@@ -390,7 +390,7 @@ bool Game2048::SaveGameWithDialog() {
 		ofn.hwndOwner = hwnd;
 		ofn.lpstrFile = filename;
 		ofn.nMaxFile = MAX_PATH;
-		ofn.lpstrFilter = L"2048��Ϸ�ļ� (*.bin)\0*.bin\0�����ļ� (*.*)\0*.*\0";
+		ofn.lpstrFilter = L"2048 save files (*.bin)\0*.bin\0All files (*.*)\0*.*\0";
 		ofn.lpstrDefExt = L"bin";
 		ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
 
@@ -434,7 +434,7 @@ bool Game2048::LoadGameWithDialog() {
 		ofn.hwndOwner = hwnd;
 		ofn.lpstrFile = filename;
 		ofn.nMaxFile = MAX_PATH;
-		ofn.lpstrFilter = L"2048��Ϸ�ļ� (*.bin)\0*.bin\0�����ļ� (*.*)\0*.*\0";
+		ofn.lpstrFilter = L"2048 save files (*.bin)\0*.bin\0All files (*.*)\0*.*\0";
 		ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
 
 		if (GetOpenFileName(&ofn)) {
@@ -574,7 +574,7 @@ void Game2048::HandleKeyPress(WPARAM wParam, LPARAM lParam) {
 		}
 	}
 	catch (const std::exception&) {
-		MessageBox(hwnd, L"��Ϸ����ʧ�ܣ��������¿�ʼ��Ϸ", L"����", MB_OK | MB_ICONERROR);
+		MessageBox(hwnd, L"The move failed. Please start a new game.", L"Error", MB_OK | MB_ICONERROR);
 	}
 }
 

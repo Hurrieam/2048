@@ -64,7 +64,7 @@ void RegisterWindowClass(HINSTANCE hInstance) {
 }
 
 HWND CreateMainWindow(HINSTANCE hInstance) {
-	std::wstring windowTitle = L"2048 ��Ϸ - ����: ���ٵ�쫷� - ����ʱ��: " +
+	std::wstring windowTitle = L"2048 Game - Build time: " +
 		std::wstring(COMPILE_TIME, COMPILE_TIME + strlen(COMPILE_TIME));
 
 	return CreateWindowEx(
