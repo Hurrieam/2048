@@ -1,4 +1,4 @@
-#include "Game2048.h"
+﻿#include "Game2048.h"
 
 #include <vector>
 #include <sstream>
@@ -14,82 +14,34 @@
 
 Game2048 g_Game;
 
-Game2048::Game2048() : hwnd(nullptr), keyboardEnabled(true), keyProcessed(false) {
-	ResetState();
-}
+Game2048::Game2048() : state{}, hwnd(nullptr) {}
 
 void Game2048::Initialize(HWND window) {
 	hwnd = window;
-	try {
-		hMainFont = std::make_unique<GDIFont>(24);
-		NewGame();
-	}
-	catch (const std::exception&) {
-		throw;
-	}
+	NewGame();
 }
 
 void Game2048::ResetState() {
-	memset(&state, 0, sizeof(state));
-	state.gameOver = false;
-	state.won = false;
-	state.score = 0;
-	state.checksum = 0;
-	keyProcessed = false;
+	state = {};
 }
 
 void Game2048::NewGame() {
 	ResetState();
-	keyboardEnabled = true;
-
-	try {
-		AddRandomTile();
-		AddRandomTile();
-	}
-	catch (const std::exception&) {
-		throw;
-	}
-
-	InvalidateRect(hwnd, NULL, TRUE);
-}
-
-void Game2048::EnableKeyboard() {
-	keyboardEnabled = true;
-	SetFocus(hwnd);
+	AddRandomTile();
+	AddRandomTile();
+	InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 bool Game2048::IsValidTileValue(int value) const {
-	if (value == 0) return true;
-	if (value < 0) return false;
-	return (value & (value - 1)) == 0;
+	return value == 0 || (value >= 2 && (value & (value - 1)) == 0);
 }
 
 bool Game2048::ValidateGameState() const {
-	if (state.score < 0) {
-		return false;
-	}
-
-	for (int i = 0; i < BOARD_SIZE; i++) {
-		for (int j = 0; j < BOARD_SIZE; j++) {
-			if (!IsValidTileValue(state.board[i][j])) {
-				return false;
-			}
-		}
-	}
-
-	return true;
+	return ValidateGameState(state);
 }
 
 uint32_t Game2048::CalculateChecksum() const {
-	uint32_t checksum = 0;
-	const uint8_t* data = reinterpret_cast<const uint8_t*>(&state);
-	size_t dataSize = sizeof(state) - sizeof(state.checksum);
-
-	for (size_t i = 0; i < dataSize; ++i) {
-		checksum = (checksum << 5) + checksum + data[i];
-	}
-
-	return checksum;
+	return CalculateChecksum(state);
 }
 
 void Game2048::AddRandomTile() {
@@ -107,8 +59,7 @@ void Game2048::AddRandomTile() {
 		throw std::runtime_error("No empty cells available for new tile");
 	}
 
-	std::random_device rd;
-	std::mt19937 gen(rd());
+	static std::mt19937 gen(std::random_device{}());
 	std::uniform_int_distribution<> dis(0, static_cast<int>(emptyCells.size()) - 1);
 	int index = dis(gen);
 	int row = emptyCells[index].first;
@@ -138,9 +89,9 @@ bool Game2048::MoveLeft() {
 		}
 
 		for (int j = 0; j < BOARD_SIZE - 1; j++) {
-			if (state.board[i][j] != 0 && state.board[i][j] == state.board[i][j + 1]) {
+			if (state.board[i][j] > 0 && state.board[i][j] <= INT_MAX / 2 && state.board[i][j] == state.board[i][j + 1]) {
 				state.board[i][j] *= 2;
-				state.score += state.board[i][j];
+				state.score += (std::min)(INT_MAX - state.score, state.board[i][j]);
 				state.board[i][j + 1] = 0;
 
 				if (state.board[i][j] == 2048 && !state.won) {
@@ -210,6 +161,7 @@ bool Game2048::CanMove() {
 
 	for (int i = 0; i < BOARD_SIZE; i++) {
 		for (int j = 0; j < BOARD_SIZE; j++) {
+			if (state.board[i][j] > INT_MAX / 2) continue;
 			if ((j < BOARD_SIZE - 1 && state.board[i][j] == state.board[i][j + 1]) ||
 				(i < BOARD_SIZE - 1 && state.board[i][j] == state.board[i + 1][j])) {
 				return true;
@@ -221,132 +173,33 @@ bool Game2048::CanMove() {
 }
 
 void Game2048::CheckGameOver() {
-	if (!CanMove()) {
-		state.gameOver = true;
-	}
+	state.gameOver = !CanMove();
 }
 
-void Game2048::Draw(HDC hdc) {
-	try {
-		RECT clientRect;
-		if (!GetClientRect(hwnd, &clientRect)) {
-			return;
-		}
-
-		GDIBrush bgBrush(RGB(187, 173, 160));
-		FillRect(hdc, &clientRect, bgBrush);
-
-		HFONT hOldFont = (HFONT)SelectObject(hdc, *hMainFont);
-		SetTextColor(hdc, RGB(255, 255, 255));
-		SetBkMode(hdc, TRANSPARENT);
-
-	std::wstring scoreText = L"Score: " + std::to_wstring(state.score);
-		RECT scoreRect = { 10, 10, 200, 50 };
-		DrawText(hdc, scoreText.c_str(), -1, &scoreRect, DT_LEFT | DT_VCENTER);
-
-		int boardX = (clientRect.right - (BOARD_SIZE * TILE_SIZE + (BOARD_SIZE + 1) * BOARD_MARGIN)) / 2;
-		int boardY = 60;
-
-		for (int i = 0; i < BOARD_SIZE; i++) {
-			for (int j = 0; j < BOARD_SIZE; j++) {
-				int x = boardX + j * (TILE_SIZE + BOARD_MARGIN);
-				int y = boardY + i * (TILE_SIZE + BOARD_MARGIN);
-				DrawTile(hdc, x, y, state.board[i][j]);
+void Game2048::Draw(HDC dc) {
+	Panel(dc, {0,0,WINDOW_WIDTH,WINDOW_HEIGHT}, PAPER, 0);
+	Label(dc, {22,8,235,76}, L"2048", 52, INK, DT_LEFT, FW_BOLD, L"Segoe UI");
+	Panel(dc, {264,18,432,70}, TEAL);
+	Label(dc, {276,18,313,70}, L"得分", 14, RGB(196,241,224));
+	Label(dc, {313,18,418,70}, std::to_wstring(state.score), state.score > 999999 ? 16 : 24,
+		RGB(255,255,255), DT_RIGHT, FW_BOLD, L"Segoe UI");
+	const wchar_t* status = state.gameOver ? (state.won ? L"挑战成功，本局结束" : L"没有可用的移动，本局结束")
+		: state.won ? L"已合成 2048！可以继续挑战更高分" : L"用方向键或 WASD 移动，合并相同数字";
+	Label(dc, {25,74,432,103}, status, 15, state.gameOver ? RGB(164,58,32) : TEAL, DT_LEFT);
+	Panel(dc, {24,114,432,522}, RGB(179,201,190), 18);
+	for (int row = 0; row < BOARD_SIZE; ++row) {
+		for (int col = 0; col < BOARD_SIZE; ++col) {
+			int x = 32 + col * 100, y = 122 + row * 100;
+			RECT box{x,y,x+92,y+92};
+			int value = state.board[row][col], index = 0;
+			for (int n = value; n > 1 && index < 11; n >>= 1) ++index;
+			Panel(dc, box, TILE_COLORS[index], 11);
+			if (value) {
+				auto digits = std::to_wstring(value);
+				int size = (std::min)(40, 136 / static_cast<int>(digits.size()));
+				Label(dc, box, digits, size, value <= 8 ? INK : RGB(255,255,255), DT_CENTER, FW_BOLD, L"Segoe UI");
 			}
 		}
-
-		if (state.gameOver) {
-			DrawGameOver(hdc, clientRect);
-		}
-		else if (state.won) {
-			DrawWinMessage(hdc, clientRect);
-		}
-
-		SelectObject(hdc, hOldFont);
-	}
-	catch (const std::exception&) {
-			TextOut(hdc, 10, 10, L"Draw error", 10);
-	}
-}
-
-void Game2048::DrawTile(HDC hdc, int x, int y, int value) {
-	try {
-		int colorIndex = 0;
-		if (value > 0) {
-			colorIndex = static_cast<int>(log(value) / log(2));
-			if (colorIndex < 0) colorIndex = 0;
-			if (colorIndex >= sizeof(TILE_COLORS) / sizeof(COLORREF)) {
-				colorIndex = sizeof(TILE_COLORS) / sizeof(COLORREF) - 1;
-			}
-		}
-
-		GDIBrush tileBrush(TILE_COLORS[colorIndex]);
-		RECT tileRect = { x, y, x + TILE_SIZE, y + TILE_SIZE };
-		FillRect(hdc, &tileRect, tileBrush);
-
-		GDIPen borderPen(PS_SOLID, 2, RGB(187, 173, 160));
-		HPEN hOldPen = (HPEN)SelectObject(hdc, borderPen);
-		HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));
-		Rectangle(hdc, x, y, x + TILE_SIZE, y + TILE_SIZE);
-		SelectObject(hdc, hOldBrush);
-		SelectObject(hdc, hOldPen);
-
-		if (value > 0) {
-			COLORREF textColor = (value <= 4) ? TEXT_COLORS[0] : TEXT_COLORS[1];
-			SetTextColor(hdc, textColor);
-
-			std::wstring text = std::to_wstring(value);
-			RECT textRect = { x, y, x + TILE_SIZE, y + TILE_SIZE };
-
-			int fontSize = 32;
-			if (value >= 1000) fontSize = 24;
-			else if (value >= 100) fontSize = 28;
-
-			GDIFont tileFont(fontSize);
-			HFONT hOldFont = (HFONT)SelectObject(hdc, tileFont);
-			DrawText(hdc, text.c_str(), -1, &textRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-			SelectObject(hdc, hOldFont);
-		}
-	}
-	catch (const std::exception&) {
-	}
-}
-
-void Game2048::DrawGameOver(HDC hdc, RECT& clientRect) {
-	try {
-		GDIFont bigFont(36);
-		HFONT hOldFont = (HFONT)SelectObject(hdc, bigFont);
-
-		SetTextColor(hdc, RGB(255, 255, 255));
-		SetBkMode(hdc, TRANSPARENT);
-
-		std::wstring message = L"Game Over!";
-		RECT messageRect = clientRect;
-		messageRect.top = clientRect.bottom - 100;
-		DrawText(hdc, message.c_str(), -1, &messageRect, DT_CENTER | DT_VCENTER);
-
-		SelectObject(hdc, hOldFont);
-	}
-	catch (const std::exception&) {
-	}
-}
-
-void Game2048::DrawWinMessage(HDC hdc, RECT& clientRect) {
-	try {
-		GDIFont bigFont(36);
-		HFONT hOldFont = (HFONT)SelectObject(hdc, bigFont);
-
-		SetTextColor(hdc, RGB(255, 215, 0));
-		SetBkMode(hdc, TRANSPARENT);
-
-		std::wstring message = L"You Win!";
-		RECT messageRect = clientRect;
-		messageRect.top = clientRect.bottom - 100;
-		DrawText(hdc, message.c_str(), -1, &messageRect, DT_CENTER | DT_VCENTER);
-
-		SelectObject(hdc, hOldFont);
-	}
-	catch (const std::exception&) {
 	}
 }
 
@@ -375,137 +228,77 @@ std::wstring Game2048::GetDefaultSaveFileName() {
 	}
 }
 
+// Write beside the destination so a failed save never truncates the old file.
+static bool ReplaceContents(const wchar_t* path, const void* data, DWORD bytes) {
+	std::wstring dir(path);
+	dir.resize(dir.find_last_of(L"\\/") + 1);
+	wchar_t temp[MAX_PATH];
+	if (!GetTempFileNameW(dir.c_str(), L"tmp", 0, temp)) return false;
+	HANDLE file = CreateFileW(temp, GENERIC_WRITE, 0, nullptr, TRUNCATE_EXISTING,
+		FILE_ATTRIBUTE_NORMAL, nullptr);
+	bool ok = false;
+	if (file != INVALID_HANDLE_VALUE) {
+		DWORD written = 0;
+		ok = WriteFile(file, data, bytes, &written, nullptr) && written == bytes && FlushFileBuffers(file);
+		if (!CloseHandle(file)) ok = false;
+	}
+	if (ok && MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+	DeleteFileW(temp);
+	return false;
+}
+
+#pragma pack(push, 1)
+struct SaveV1 {
+	char header[9];
+	uint32_t version;
+	GameState game;
+};
+#pragma pack(pop)
+static_assert(sizeof(SaveV1) == 87 && offsetof(GameState, checksum) == 70);
+
+static bool ChooseFile(HWND window, wchar_t (&path)[MAX_PATH], bool save) {
+	OPENFILENAMEW dialog{};
+	dialog.lStructSize = sizeof(dialog);
+	dialog.hwndOwner = window;
+	dialog.lpstrFile = path;
+	dialog.nMaxFile = MAX_PATH;
+	dialog.lpstrTitle = save ? L"保存游戏进度" : L"读取游戏进度";
+	dialog.lpstrFilter = L"2048 存档 (*.bin)\0*.bin\0所有文件 (*.*)\0*.*\0";
+	dialog.lpstrDefExt = L"bin";
+	dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+	return save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog);
+}
+
 bool Game2048::SaveGameWithDialog() {
-	try {
-		if (!ValidateGameState()) {
-			MessageBox(hwnd, L"Invalid game state, cannot save", L"Error", MB_OK | MB_ICONERROR);
-			return false;
-		}
-
-		wchar_t filename[MAX_PATH];
-		wcscpy_s(filename, GetDefaultSaveFileName().c_str());
-
-		OPENFILENAME ofn = {};
-		ofn.lStructSize = sizeof(ofn);
-		ofn.hwndOwner = hwnd;
-		ofn.lpstrFile = filename;
-		ofn.nMaxFile = MAX_PATH;
-		ofn.lpstrFilter = L"2048 save files (*.bin)\0*.bin\0All files (*.*)\0*.*\0";
-		ofn.lpstrDefExt = L"bin";
-		ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
-
-		if (GetSaveFileName(&ofn)) {
-			std::ofstream file(filename, std::ios::binary);
-				if (!file.is_open()) {
-					MessageBox(hwnd, L"Unable to open file", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			file.write(SAVE_FILE_HEADER, sizeof(SAVE_FILE_HEADER));
-			file.write(reinterpret_cast<const char*>(&SAVE_FILE_VERSION), sizeof(SAVE_FILE_VERSION));
-
-			state.checksum = CalculateChecksum();
-			file.write(reinterpret_cast<const char*>(&state), sizeof(state));
-
-			if (file.fail()) {
-				file.close();
-				_wremove(filename);
-					MessageBox(hwnd, L"Failed to write file", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			file.close();
-			return true;
-		}
-		return false;
-	}
-	catch (const std::exception&) {
-			MessageBox(hwnd, L"An error occurred while saving the game", L"Error", MB_OK | MB_ICONERROR);
-		return false;
-	}
+	wchar_t filename[MAX_PATH]{};
+	wcscpy_s(filename, GetDefaultSaveFileName().c_str());
+	if (!ChooseFile(hwnd, filename, true)) return false;
+	SaveV1 record{};
+	memcpy(record.header, SAVE_FILE_HEADER, sizeof(record.header));
+	record.version = SAVE_FILE_VERSION;
+	record.game = state;
+	record.game.checksum = CalculateChecksum();
+	if (ValidateGameState() && ReplaceContents(filename, &record, sizeof(record))) return true;
+	MessageBoxW(hwnd, L"保存失败，请检查文件权限和剩余空间。", L"保存进度", MB_ICONERROR);
+	return false;
 }
 
 bool Game2048::LoadGameWithDialog() {
-	try {
-		wchar_t filename[MAX_PATH] = L"";
-
-		OPENFILENAME ofn = {};
-		ofn.lStructSize = sizeof(ofn);
-		ofn.hwndOwner = hwnd;
-		ofn.lpstrFile = filename;
-		ofn.nMaxFile = MAX_PATH;
-		ofn.lpstrFilter = L"2048 save files (*.bin)\0*.bin\0All files (*.*)\0*.*\0";
-		ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
-
-		if (GetOpenFileName(&ofn)) {
-			std::ifstream file(filename, std::ios::binary | std::ios::ate);
-				if (!file.is_open()) {
-					MessageBox(hwnd, L"Unable to open file", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			std::streamsize fileSize = file.tellg();
-			size_t expectedSize = sizeof(SAVE_FILE_HEADER) + sizeof(SAVE_FILE_VERSION) + sizeof(GameState);
-
-				if (fileSize != static_cast<std::streamsize>(expectedSize)) {
-					MessageBox(hwnd, L"File size does not match", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			file.seekg(0, std::ios::beg);
-
-			char header[sizeof(SAVE_FILE_HEADER)];
-			file.read(header, sizeof(header));
-				if (memcmp(header, SAVE_FILE_HEADER, sizeof(SAVE_FILE_HEADER)) != 0) {
-					MessageBox(hwnd, L"Invalid file format", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			uint32_t fileVersion;
-			file.read(reinterpret_cast<char*>(&fileVersion), sizeof(fileVersion));
-				if (fileVersion != SAVE_FILE_VERSION) {
-					MessageBox(hwnd, L"Unsupported save file version", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			GameState loadedState;
-			file.read(reinterpret_cast<char*>(&loadedState), sizeof(loadedState));
-
-				if (file.fail()) {
-					MessageBox(hwnd, L"Failed to read file", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			file.close();
-
-			uint32_t calculatedChecksum = loadedState.checksum;
-			loadedState.checksum = 0;
-			uint32_t expectedChecksum = CalculateChecksum(loadedState);
-
-				if (calculatedChecksum != expectedChecksum) {
-					MessageBox(hwnd, L"File checksum mismatch", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-				if (!ValidateGameState(loadedState)) {
-					MessageBox(hwnd, L"Loaded game state is invalid", L"Error", MB_OK | MB_ICONERROR);
-				return false;
-			}
-
-			state = loadedState;
-			keyboardEnabled = true;
-			keyProcessed = false;
-			SetFocus(hwnd);
-
-			InvalidateRect(hwnd, NULL, TRUE);
-			return true;
-		}
+	wchar_t filename[MAX_PATH]{};
+	if (!ChooseFile(hwnd, filename, false)) return false;
+	std::ifstream file(filename, std::ios::binary);
+	SaveV1 record{};
+	if (!file.read(reinterpret_cast<char*>(&record), sizeof(record)) || file.peek() != EOF ||
+		memcmp(record.header, SAVE_FILE_HEADER, sizeof(record.header)) ||
+		record.version != SAVE_FILE_VERSION || record.game.checksum != CalculateChecksum(record.game) ||
+		!ValidateGameState(record.game)) {
+		MessageBoxW(hwnd, L"无法读取存档，文件可能已损坏或版本不兼容。当前进度已保留。", L"读取进度", MB_ICONERROR);
 		return false;
 	}
-	catch (const std::exception&) {
-			MessageBox(hwnd, L"An error occurred while loading the game", L"Error", MB_OK | MB_ICONERROR);
-		return false;
-	}
+	state = record.game;
+	CheckGameOver();
+	InvalidateRect(hwnd, nullptr, FALSE);
+	return true;
 }
 
 uint32_t Game2048::CalculateChecksum(const GameState& gameState) const {
@@ -521,7 +314,7 @@ uint32_t Game2048::CalculateChecksum(const GameState& gameState) const {
 }
 
 bool Game2048::ValidateGameState(const GameState& gameState) const {
-	if (gameState.score < 0) {
+	if (gameState.score < 0 || gameState.won > 1 || gameState.gameOver > 1) {
 		return false;
 	}
 
@@ -537,7 +330,7 @@ bool Game2048::ValidateGameState(const GameState& gameState) const {
 }
 
 void Game2048::HandleKeyPress(WPARAM wParam, LPARAM lParam) {
-	if (state.gameOver || !keyboardEnabled) return;
+	if (state.gameOver) return;
 
 	if (lParam & 0x40000000) {
 		return;
@@ -574,10 +367,6 @@ void Game2048::HandleKeyPress(WPARAM wParam, LPARAM lParam) {
 		}
 	}
 	catch (const std::exception&) {
-		MessageBox(hwnd, L"The move failed. Please start a new game.", L"Error", MB_OK | MB_ICONERROR);
+		MessageBox(hwnd, L"移动失败，请重新开始。", L"错误", MB_OK | MB_ICONERROR);
 	}
-}
-
-void Game2048::Cleanup() {
-	hMainFont.reset();
 }

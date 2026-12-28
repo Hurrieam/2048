@@ -1,38 +1,18 @@
-// GameConstants.h - constants and color definitions for 2048
-#pragma once
-
+﻿#pragma once
 #include <windows.h>
 #include <cstdint>
 
-// Compile time
-#define COMPILE_TIME __DATE__ " " __TIME__
+constexpr int BOARD_SIZE = 4;
+constexpr int WINDOW_WIDTH = 456;
+constexpr int WINDOW_HEIGHT = 590;
+constexpr uint32_t SAVE_FILE_VERSION = 1;
+constexpr char SAVE_FILE_HEADER[] = "2048SAVE";
 
-// Game settings
-const int BOARD_SIZE = 4;
-const int TILE_SIZE = 80;
-const int BOARD_MARGIN = 10;
-const int WINDOW_WIDTH = 500;
-const int WINDOW_HEIGHT = 500;
-const uint32_t SAVE_FILE_VERSION = 1;
-const char SAVE_FILE_HEADER[9] = "2048SAVE";
-
-// Tile colors
-static COLORREF TILE_COLORS[] = {
-	RGB(205, 193, 180), // 0
-	RGB(238, 228, 218), // 2
-	RGB(237, 224, 200), // 4
-	RGB(242, 177, 121), // 8
-	RGB(245, 149, 99),  // 16
-	RGB(246, 124, 95),  // 32
-	RGB(246, 94, 59),   // 64
-	RGB(237, 207, 114), // 128
-	RGB(237, 204, 97),  // 256
-	RGB(237, 200, 80),  // 512
-	RGB(237, 197, 63),  // 1024
-	RGB(237, 194, 46)   // 2048
-};
-
-static COLORREF TEXT_COLORS[] = {
-	RGB(119, 110, 101),
-	RGB(249, 246, 242)
+constexpr COLORREF PAPER = RGB(248,247,241);
+constexpr COLORREF INK = RGB(27,55,54);
+constexpr COLORREF TEAL = RGB(16,104,94);
+constexpr COLORREF TILE_COLORS[] = {
+	RGB(205,220,211), RGB(255,253,245), RGB(255,226,161), RGB(255,176,108),
+	RGB(195,75,47), RGB(168,50,66), RGB(128,47,79), RGB(55,122,118),
+	RGB(21,100,96), RGB(18,78,80), RGB(24,62,71), RGB(37,41,61)
 };
